@@ -1,0 +1,344 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import {
+  getAuthenticatedUserOrNull,
+  serializeCustomer,
+  serializeTransaction,
+} from "@/lib/ledger-service";
+import type {
+  CustomerRecord,
+  CustomerType,
+  TransactionRecord,
+  TransactionType,
+} from "@/types/khata";
+
+export type ActionResult<T = void> =
+  | { success: true; data: T }
+  | { success: false; error: string };
+
+async function recalculateCustomerBalanceTx(
+  tx: Prisma.TransactionClient,
+  customerId: string
+): Promise<CustomerRecord> {
+  const entries = await tx.transaction.findMany({
+    where: { customerId },
+    select: {
+      type: true,
+      amount: true,
+      date: true,
+    },
+  });
+
+  let balance = new Prisma.Decimal(0);
+  let latestDate: Date | null = null;
+
+  for (const entry of entries) {
+    balance =
+      entry.type === "GAVE"
+        ? balance.plus(entry.amount)
+        : balance.minus(entry.amount);
+
+    if (!latestDate || entry.date > latestDate) {
+      latestDate = entry.date;
+    }
+  }
+
+  const updated = await tx.customer.update({
+    where: { id: customerId },
+    data: {
+      netBalance: balance,
+      lastTransactionAt: latestDate,
+    },
+  });
+
+  return serializeCustomer(updated);
+}
+
+function parsePositiveDecimal(amount: number): Prisma.Decimal | null {
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  return new Prisma.Decimal(amount.toFixed(2));
+}
+
+function parseTransactionDate(dateStr: string): Date {
+  const parsed = new Date(`${dateStr}T12:00:00.000Z`);
+  return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+}
+
+export async function createCustomerAction(input: {
+  name: string;
+  phone: string;
+  type: CustomerType;
+}): Promise<ActionResult<CustomerRecord>> {
+  try {
+    const user = await getAuthenticatedUserOrNull();
+    if (!user) {
+      return { success: false, error: "Please sign in to add a contact." };
+    }
+
+    const name = input.name.trim();
+    const phone = input.phone.trim();
+    if (name.length < 2) {
+      return { success: false, error: "Contact name must be at least 2 characters." };
+    }
+    if (phone.replace(/[^\d]/g, "").length < 7) {
+      return { success: false, error: "Please enter a valid phone number." };
+    }
+
+    const created = await prisma.customer.create({
+      data: {
+        userId: user.id,
+        name,
+        phone,
+        type: input.type === "SUPPLIER" ? "SUPPLIER" : "CUSTOMER",
+        netBalance: new Prisma.Decimal(0),
+      },
+    });
+
+    revalidatePath("/");
+    return { success: true, data: serializeCustomer(created) };
+  } catch (error) {
+    console.error("createCustomerAction error:", error);
+    return { success: false, error: "Failed to save contact. Please try again." };
+  }
+}
+
+export async function deleteCustomerAction(
+  customerId: string
+): Promise<ActionResult<void>> {
+  try {
+    const user = await getAuthenticatedUserOrNull();
+    if (!user) {
+      return { success: false, error: "Unauthorized." };
+    }
+
+    const existing = await prisma.customer.findFirst({
+      where: { id: customerId, userId: user.id },
+      select: { id: true },
+    });
+    if (!existing) {
+      return { success: false, error: "Contact not found." };
+    }
+
+    await prisma.customer.delete({
+      where: { id: existing.id },
+    });
+
+    revalidatePath("/");
+    return { success: true, data: undefined };
+  } catch (error) {
+    console.error("deleteCustomerAction error:", error);
+    return { success: false, error: "Failed to delete contact." };
+  }
+}
+
+export async function createTransactionAction(input: {
+  customerId: string;
+  type: TransactionType;
+  amount: number;
+  date: string;
+  note: string;
+}): Promise<ActionResult<{ transaction: TransactionRecord; customer: CustomerRecord }>> {
+  try {
+    const user = await getAuthenticatedUserOrNull();
+    if (!user) {
+      return { success: false, error: "Please sign in to record transactions." };
+    }
+
+    const decimalAmount = parsePositiveDecimal(input.amount);
+    if (!decimalAmount) {
+      return { success: false, error: "Amount must be greater than zero." };
+    }
+
+    const txType: TransactionType = input.type === "GOT" ? "GOT" : "GAVE";
+    const txDate = parseTransactionDate(input.date);
+    const note =
+      input.note.trim() ||
+      (txType === "GAVE" ? "Udhaar given" : "Payment received");
+
+    const result = await prisma.$transaction(async (tx) => {
+      const customer = await tx.customer.findFirst({
+        where: { id: input.customerId, userId: user.id },
+        select: { id: true },
+      });
+
+      if (!customer) {
+        throw new Error("CONTACT_NOT_FOUND");
+      }
+
+      const createdTx = await tx.transaction.create({
+        data: {
+          customerId: customer.id,
+          type: txType,
+          amount: decimalAmount,
+          date: txDate,
+          note,
+        },
+      });
+
+      const updatedCustomer = await recalculateCustomerBalanceTx(tx, customer.id);
+
+      return {
+        transaction: serializeTransaction(createdTx),
+        customer: updatedCustomer,
+      };
+    });
+
+    revalidatePath("/");
+    revalidatePath(`/customers/${input.customerId}`);
+    return { success: true, data: result };
+  } catch (error) {
+    if (error instanceof Error && error.message === "CONTACT_NOT_FOUND") {
+      return { success: false, error: "Contact not found or unauthorized." };
+    }
+    console.error("createTransactionAction error:", error);
+    return { success: false, error: "Failed to save transaction entry." };
+  }
+}
+
+export async function updateTransactionAction(input: {
+  id: string;
+  customerId: string;
+  type: TransactionType;
+  amount: number;
+  date: string;
+  note: string;
+}): Promise<ActionResult<{ transaction: TransactionRecord; customer: CustomerRecord }>> {
+  try {
+    const user = await getAuthenticatedUserOrNull();
+    if (!user) {
+      return { success: false, error: "Unauthorized." };
+    }
+
+    const decimalAmount = parsePositiveDecimal(input.amount);
+    if (!decimalAmount) {
+      return { success: false, error: "Amount must be greater than zero." };
+    }
+
+    const txType: TransactionType = input.type === "GOT" ? "GOT" : "GAVE";
+    const txDate = parseTransactionDate(input.date);
+    const note =
+      input.note.trim() ||
+      (txType === "GAVE" ? "Udhaar given" : "Payment received");
+
+    const result = await prisma.$transaction(async (tx) => {
+      const existing = await tx.transaction.findFirst({
+        where: {
+          id: input.id,
+          customerId: input.customerId,
+          customer: { userId: user.id },
+        },
+        select: { id: true, customerId: true },
+      });
+
+      if (!existing) {
+        throw new Error("ENTRY_NOT_FOUND");
+      }
+
+      const updatedTx = await tx.transaction.update({
+        where: { id: existing.id },
+        data: {
+          type: txType,
+          amount: decimalAmount,
+          date: txDate,
+          note,
+        },
+      });
+
+      const updatedCustomer = await recalculateCustomerBalanceTx(
+        tx,
+        existing.customerId
+      );
+
+      return {
+        transaction: serializeTransaction(updatedTx),
+        customer: updatedCustomer,
+      };
+    });
+
+    revalidatePath("/");
+    revalidatePath(`/customers/${input.customerId}`);
+    return { success: true, data: result };
+  } catch (error) {
+    if (error instanceof Error && error.message === "ENTRY_NOT_FOUND") {
+      return { success: false, error: "Transaction entry not found." };
+    }
+    console.error("updateTransactionAction error:", error);
+    return { success: false, error: "Failed to update transaction entry." };
+  }
+}
+
+export async function deleteTransactionAction(
+  transactionId: string
+): Promise<ActionResult<{ customer: CustomerRecord }>> {
+  try {
+    const user = await getAuthenticatedUserOrNull();
+    if (!user) {
+      return { success: false, error: "Unauthorized." };
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      const existing = await tx.transaction.findFirst({
+        where: {
+          id: transactionId,
+          customer: { userId: user.id },
+        },
+        select: { id: true, customerId: true },
+      });
+
+      if (!existing) {
+        throw new Error("ENTRY_NOT_FOUND");
+      }
+
+      await tx.transaction.delete({
+        where: { id: existing.id },
+      });
+
+      const updatedCustomer = await recalculateCustomerBalanceTx(
+        tx,
+        existing.customerId
+      );
+
+      return { customer: updatedCustomer };
+    });
+
+    revalidatePath("/");
+    revalidatePath(`/customers/${result.customer.id}`);
+    return { success: true, data: result };
+  } catch (error) {
+    if (error instanceof Error && error.message === "ENTRY_NOT_FOUND") {
+      return { success: false, error: "Transaction entry not found." };
+    }
+    console.error("deleteTransactionAction error:", error);
+    return { success: false, error: "Failed to delete transaction entry." };
+  }
+}
+
+export async function updateBusinessNameAction(
+  businessName: string
+): Promise<ActionResult<string>> {
+  try {
+    const user = await getAuthenticatedUserOrNull();
+    if (!user) {
+      return { success: false, error: "Unauthorized." };
+    }
+
+    const trimmed = businessName.trim();
+    if (trimmed.length < 2) {
+      return { success: false, error: "Business name must be at least 2 characters." };
+    }
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { businessName: trimmed },
+    });
+
+    revalidatePath("/");
+    return { success: true, data: trimmed };
+  } catch (error) {
+    console.error("updateBusinessNameAction error:", error);
+    return { success: false, error: "Failed to update business name." };
+  }
+}

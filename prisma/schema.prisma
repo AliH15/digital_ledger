@@ -1,0 +1,59 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum CustomerType {
+  CUSTOMER
+  SUPPLIER
+}
+
+enum TransactionType {
+  GAVE
+  GOT
+}
+
+model User {
+  id           String     @id
+  email        String     @unique
+  businessName String     @default("My Khata Business")
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  customers    Customer[]
+}
+
+model Customer {
+  id                String        @id @default(cuid())
+  userId            String
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name              String
+  phone             String
+  type              CustomerType  @default(CUSTOMER)
+  netBalance        Decimal       @default(0) @db.Decimal(14, 2)
+  lastTransactionAt DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  transactions      Transaction[]
+
+  @@index([userId, name])
+  @@index([userId, type])
+}
+
+model Transaction {
+  id         String          @id @default(cuid())
+  customerId String
+  customer   Customer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  type       TransactionType
+  amount     Decimal         @db.Decimal(14, 2)
+  date       DateTime        @default(now())
+  note       String          @default("")
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@index([customerId, date(sort: Desc)])
+}
