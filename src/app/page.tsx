@@ -1,32 +1,25 @@
-"use client";
+import { Suspense } from "react";
+import { DashboardClient } from "@/components/khata/dashboard-client";
+import { DashboardSkeleton } from "@/components/khata/skeletons";
+import { getDashboardData } from "@/lib/ledger-service";
 
-import { Navbar } from "@/components/khata/navbar";
-import { SummaryCards } from "@/components/khata/summary-cards";
-import { CustomerDirectory } from "@/components/khata/customer-directory";
-import { useMockLedger } from "@/components/providers/mock-ledger-provider";
-
-export default function DashboardPage() {
-  const {
-    customers,
-    summary,
-    businessName,
-    addCustomer,
-    resetDemoData,
-  } = useMockLedger();
+async function DashboardLoader() {
+  const { user, customers, summary } = await getDashboardData();
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
-      <Navbar businessName={businessName} onResetDemo={resetDemoData} />
+    <DashboardClient
+      businessName={user.businessName}
+      userEmail={user.email}
+      customers={customers}
+      summary={summary}
+    />
+  );
+}
 
-      <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-        <SummaryCards summary={summary} />
-        <CustomerDirectory
-          customers={customers}
-          onAddCustomer={(input) => {
-            addCustomer(input);
-          }}
-        />
-      </main>
-    </div>
+export default function DashboardPage() {
+  return (
+    <Suspense fallback={<DashboardSkeleton />}>
+      <DashboardLoader />
+    </Suspense>
   );
 }

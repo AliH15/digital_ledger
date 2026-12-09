@@ -14,14 +14,16 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatInputDate } from "@/lib/format";
-import type { TransactionType } from "@/types/khata";
+import type { TransactionRecord, TransactionType } from "@/types/khata";
 
 interface TransactionModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   type: TransactionType;
   customerName: string;
+  editingTransaction?: TransactionRecord | null;
   onSubmitTransaction: (input: {
+    id?: string;
     type: TransactionType;
     amount: number;
     date: string;
@@ -34,14 +36,24 @@ export function TransactionModal({
   onOpenChange,
   type,
   customerName,
+  editingTransaction,
   onSubmitTransaction,
 }: TransactionModalProps) {
-  const [amount, setAmount] = useState("");
-  const [date, setDate] = useState(() => formatInputDate());
-  const [note, setNote] = useState("");
+  const [amount, setAmount] = useState(() =>
+    editingTransaction ? Number.parseFloat(editingTransaction.amount).toString() : ""
+  );
+  const [date, setDate] = useState(() =>
+    editingTransaction ? formatInputDate(editingTransaction.date) : formatInputDate()
+  );
+  const [note, setNote] = useState(() => editingTransaction?.note ?? "");
+  const [entryType, setEntryType] = useState<TransactionType>(
+    editingTransaction?.type ?? type
+  );
   const [submitting, setSubmitting] = useState(false);
 
-  const isGave = type === "GAVE";
+  const activeType = editingTransaction ? entryType : type;
+  const isGave = activeType === "GAVE";
+  const isEditing = Boolean(editingTransaction);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,19 +72,24 @@ export function TransactionModal({
     try {
       setSubmitting(true);
       await onSubmitTransaction({
-        type,
+        id: editingTransaction?.id,
+        type: activeType,
         amount: Math.round(numericAmount * 100) / 100,
         date,
         note: note.trim(),
       });
       toast.success(
-        isGave
+        isEditing
+          ? "Transaction entry updated"
+          : isGave
           ? `Recorded Rs. ${numericAmount.toLocaleString()} Udhaar given`
           : `Recorded Rs. ${numericAmount.toLocaleString()} Jama received`
       );
-      setAmount("");
-      setNote("");
-      setDate(formatInputDate());
+      if (!isEditing) {
+        setAmount("");
+        setNote("");
+        setDate(formatInputDate());
+      }
       onOpenChange(false);
     } catch (error) {
       toast.error(
@@ -92,7 +109,11 @@ export function TransactionModal({
               isGave ? "text-[#EF4444]" : "text-[#10B981]"
             }`}
           >
-            {isGave ? "+ You Gave (Udhaar)" : "- You Got (Jama)"}
+            {isEditing
+              ? "Edit Ledger Entry"
+              : isGave
+              ? "+ You Gave (Udhaar)"
+              : "- You Got (Jama)"}
           </DialogTitle>
           <DialogDescription>
             {isGave
@@ -102,6 +123,35 @@ export function TransactionModal({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+          {isEditing && (
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                variant={entryType === "GAVE" ? "default" : "outline"}
+                onClick={() => setEntryType("GAVE")}
+                className={
+                  entryType === "GAVE"
+                    ? "bg-[#EF4444] text-white hover:bg-rose-600"
+                    : "text-slate-600"
+                }
+              >
+                Gave (Udhaar)
+              </Button>
+              <Button
+                type="button"
+                variant={entryType === "GOT" ? "default" : "outline"}
+                onClick={() => setEntryType("GOT")}
+                className={
+                  entryType === "GOT"
+                    ? "bg-[#10B981] text-white hover:bg-emerald-600"
+                    : "text-slate-600"
+                }
+              >
+                Got (Jama)
+              </Button>
+            </div>
+          )}
+
           <div className="space-y-1.5">
             <Label htmlFor="tx-amount">Amount (Rs.)</Label>
             <Input
@@ -164,6 +214,8 @@ export function TransactionModal({
             >
               {submitting
                 ? "Saving..."
+                : isEditing
+                ? "Update Entry"
                 : isGave
                 ? "Save Gave Entry"
                 : "Save Got Entry"}

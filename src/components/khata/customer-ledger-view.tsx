@@ -7,6 +7,7 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   MessageCircle,
+  Pencil,
   Phone,
   Trash2,
   ReceiptText,
@@ -39,21 +40,33 @@ interface CustomerLedgerViewProps {
     date: string;
     note: string;
   }) => Promise<void> | void;
+  onUpdateTransaction?: (input: {
+    id: string;
+    type: TransactionType;
+    amount: number;
+    date: string;
+    note: string;
+  }) => Promise<void> | void;
   onDeleteTransaction: (transactionId: string) => Promise<void> | void;
+  onDeleteCustomer?: () => Promise<void> | void;
   extraHeaderActions?: React.ReactNode;
 }
 
 export function CustomerLedgerView({
   customer,
   transactions,
-  businessName = "KhataFlow Traders",
+  businessName = "My Khata Business",
   onAddTransaction,
+  onUpdateTransaction,
   onDeleteTransaction,
+  onDeleteCustomer,
   extraHeaderActions,
 }: CustomerLedgerViewProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const [modalType, setModalType] = useState<TransactionType>("GAVE");
+  const [editingTx, setEditingTx] = useState<TransactionRecord | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deletingCustomer, setDeletingCustomer] = useState(false);
 
   const balance = toNumericAmount(customer.netBalance);
   const isPositive = balance > 0;
@@ -76,8 +89,15 @@ export function CustomerLedgerView({
     businessName,
   });
 
-  const openEntryModal = (type: TransactionType) => {
+  const openCreateModal = (type: TransactionType) => {
+    setEditingTx(null);
     setModalType(type);
+    setModalOpen(true);
+  };
+
+  const openEditModal = (tx: TransactionRecord) => {
+    setEditingTx(tx);
+    setModalType(tx.type);
     setModalOpen(true);
   };
 
@@ -92,6 +112,25 @@ export function CustomerLedgerView({
       );
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const handleDeleteCustomer = async () => {
+    if (!onDeleteCustomer) return;
+    const confirmed = window.confirm(
+      `Delete ${customer.name} and all ${transactions.length} ledger entries? This cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    try {
+      setDeletingCustomer(true);
+      await onDeleteCustomer();
+      toast.success(`${customer.name} deleted`);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Failed to delete contact"
+      );
+      setDeletingCustomer(false);
     }
   };
 
@@ -118,6 +157,19 @@ export function CustomerLedgerView({
             <MessageCircle className="size-4" />
             <span>Send WhatsApp Reminder</span>
           </a>
+          {onDeleteCustomer && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={deletingCustomer}
+              onClick={handleDeleteCustomer}
+              className="h-9 rounded-xl text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+              title="Delete contact"
+            >
+              <Trash2 className="size-4" />
+              <span className="hidden sm:inline">Delete Contact</span>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -204,14 +256,14 @@ export function CustomerLedgerView({
 
             <div className="grid grid-cols-2 gap-2.5 sm:flex sm:items-center">
               <Button
-                onClick={() => openEntryModal("GAVE")}
+                onClick={() => openCreateModal("GAVE")}
                 className="h-10 rounded-xl bg-[#EF4444] px-4 text-white shadow-xs hover:bg-rose-600"
               >
                 <ArrowUpRight className="size-4" />
                 <span>+ Gave (Udhaar)</span>
               </Button>
               <Button
-                onClick={() => openEntryModal("GOT")}
+                onClick={() => openCreateModal("GOT")}
                 className="h-10 rounded-xl bg-[#10B981] px-4 text-white shadow-xs hover:bg-emerald-600"
               >
                 <ArrowDownLeft className="size-4" />
@@ -258,8 +310,8 @@ export function CustomerLedgerView({
                     <th className="px-5 py-3 text-right font-medium text-[#10B981]">
                       You Got (Jama)
                     </th>
-                    <th className="px-5 py-3 text-right font-medium w-16">
-                      Action
+                    <th className="px-5 py-3 text-right font-medium w-24">
+                      Actions
                     </th>
                   </tr>
                 </thead>
@@ -294,16 +346,29 @@ export function CustomerLedgerView({
                         )}
                       </td>
                       <td className="px-5 py-3.5 text-right">
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          disabled={deletingId === tx.id}
-                          onClick={() => handleDelete(tx.id)}
-                          className="text-slate-400 hover:text-rose-600 hover:bg-rose-50"
-                          title="Delete entry"
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
+                        <div className="inline-flex items-center gap-1">
+                          {onUpdateTransaction && (
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              onClick={() => openEditModal(tx)}
+                              className="text-slate-400 hover:text-slate-800 hover:bg-slate-100"
+                              title="Edit entry"
+                            >
+                              <Pencil className="size-3.5" />
+                            </Button>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            disabled={deletingId === tx.id}
+                            onClick={() => handleDelete(tx.id)}
+                            className="text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                            title="Delete entry"
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -337,7 +402,7 @@ export function CustomerLedgerView({
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-1">
                       <span
                         className={`rounded-lg px-2.5 py-1 text-sm font-bold tabular-nums ${
                           isGave
@@ -347,6 +412,17 @@ export function CustomerLedgerView({
                       >
                         {formatCurrency(tx.amount)}
                       </span>
+                      {onUpdateTransaction && (
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          onClick={() => openEditModal(tx)}
+                          className="text-slate-400 hover:text-slate-800"
+                          title="Edit entry"
+                        >
+                          <Pencil className="size-3.5" />
+                        </Button>
+                      )}
                       <Button
                         variant="ghost"
                         size="icon-xs"
@@ -366,12 +442,32 @@ export function CustomerLedgerView({
         )}
       </Card>
 
+      {/* Key resets modal fields cleanly whenever switching between create/edit */}
       <TransactionModal
+        key={editingTx ? `edit-${editingTx.id}` : `create-${modalType}-${open}`}
         open={modalOpen}
         onOpenChange={setModalOpen}
         type={modalType}
         customerName={customer.name}
-        onSubmitTransaction={onAddTransaction}
+        editingTransaction={editingTx}
+        onSubmitTransaction={async (input) => {
+          if (input.id && onUpdateTransaction) {
+            await onUpdateTransaction({
+              id: input.id,
+              type: input.type,
+              amount: input.amount,
+              date: input.date,
+              note: input.note,
+            });
+          } else {
+            await onAddTransaction({
+              type: input.type,
+              amount: input.amount,
+              date: input.date,
+              note: input.note,
+            });
+          }
+        }}
       />
     </div>
   );
