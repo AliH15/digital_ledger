@@ -342,3 +342,77 @@ export async function updateBusinessNameAction(
     return { success: false, error: "Failed to update business name." };
   }
 }
+
+export interface BackupCsvRow {
+  customerName: string;
+  phone: string;
+  customerType: CustomerType;
+  customerNetBalance: string;
+  transactionDate: string;
+  transactionType: string;
+  amount: string;
+  note: string;
+}
+
+export async function exportAllLedgerDataAction(): Promise<
+  ActionResult<{ businessName: string; rows: BackupCsvRow[] }>
+> {
+  try {
+    const user = await getAuthenticatedUserOrNull();
+    if (!user) {
+      return { success: false, error: "Please sign in to export your data." };
+    }
+
+    const customers = await prisma.customer.findMany({
+      where: { userId: user.id },
+      orderBy: [{ name: "asc" }],
+      include: {
+        transactions: {
+          orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+        },
+      },
+    });
+
+    const rows: BackupCsvRow[] = [];
+
+    for (const customer of customers) {
+      if (customer.transactions.length === 0) {
+        rows.push({
+          customerName: customer.name,
+          phone: customer.phone,
+          customerType: customer.type,
+          customerNetBalance: customer.netBalance.toFixed(2),
+          transactionDate: "",
+          transactionType: "",
+          amount: "",
+          note: "No transactions recorded",
+        });
+        continue;
+      }
+
+      for (const tx of customer.transactions) {
+        rows.push({
+          customerName: customer.name,
+          phone: customer.phone,
+          customerType: customer.type,
+          customerNetBalance: customer.netBalance.toFixed(2),
+          transactionDate: tx.date.toISOString().slice(0, 10),
+          transactionType: tx.type === "GAVE" ? "GAVE (Udhaar)" : "GOT (Jama)",
+          amount: tx.amount.toFixed(2),
+          note: tx.note,
+        });
+      }
+    }
+
+    return {
+      success: true,
+      data: {
+        businessName: user.businessName,
+        rows,
+      },
+    };
+  } catch (error) {
+    console.error("exportAllLedgerDataAction error:", error);
+    return { success: false, error: "Failed to export ledger data." };
+  }
+}

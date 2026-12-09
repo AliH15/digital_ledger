@@ -1,6 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { FileDown, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { Navbar } from "@/components/khata/navbar";
 import { CustomerLedgerView } from "@/components/khata/customer-ledger-view";
 import {
@@ -9,6 +13,7 @@ import {
   deleteTransactionAction,
   updateTransactionAction,
 } from "@/lib/actions/ledger";
+import { downloadCustomerStatementPdf } from "@/lib/export-pdf";
 import type {
   CustomerRecord,
   TransactionRecord,
@@ -29,6 +34,7 @@ export function CustomerLedgerClient({
   transactions,
 }: CustomerLedgerClientProps) {
   const router = useRouter();
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   const handleAddTransaction = async (input: {
     type: TransactionType;
@@ -80,6 +86,22 @@ export function CustomerLedgerClient({
     router.refresh();
   };
 
+  const handleDownloadPdf = () => {
+    try {
+      setDownloadingPdf(true);
+      downloadCustomerStatementPdf({
+        businessName,
+        customer,
+        transactions,
+      });
+      toast.success("Statement PDF downloaded");
+    } catch {
+      toast.error("Failed to generate PDF statement");
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
       <Navbar businessName={businessName} userEmail={userEmail} />
@@ -93,6 +115,22 @@ export function CustomerLedgerClient({
           onUpdateTransaction={handleUpdateTransaction}
           onDeleteTransaction={handleDeleteTransaction}
           onDeleteCustomer={handleDeleteCustomer}
+          extraHeaderActions={
+            <Button
+              type="button"
+              variant="outline"
+              disabled={downloadingPdf}
+              onClick={handleDownloadPdf}
+              className="h-9 rounded-xl border-slate-200 bg-white px-3.5 text-slate-700 hover:bg-slate-100"
+            >
+              {downloadingPdf ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <FileDown className="size-4" />
+              )}
+              <span>Download Statement (PDF)</span>
+            </Button>
+          }
         />
       </main>
     </div>
