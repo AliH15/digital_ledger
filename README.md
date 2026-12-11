@@ -4,6 +4,7 @@ KhataFlow is a mobile-first Digital Khata (Udhaar / Jama ledger) web application
 
 ## Features
 
+- **Multi-Business Ledgers**: Create multiple businesses/shops under a single user account and switch between them anytime from the navbar dropdown, with isolated contacts, balances, and exports per business.
 - **Dashboard Overview**: Real-time summary cards for **Total You Will Get (Jama)** in Emerald Green (`#10B981`), **Total You Will Give (Udhaar)** in Rose Red (`#EF4444`), and **Net Balance**.
 - **Customer & Supplier Directory**: Instant search by name or phone, filter tabs (`All`, `Customers`, `Suppliers`), last transaction dates, and modal to add new contacts.
 - **Atomic Ledger Accounting**: Server Actions backed by `prisma.$transaction` using PostgreSQL `DECIMAL(14, 2)` (never `Float`) so `Customer.netBalance` stays accurate whenever entries are created, updated, or deleted.

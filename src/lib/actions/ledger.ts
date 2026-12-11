@@ -1,14 +1,19 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
+  ACTIVE_BUSINESS_COOKIE,
   getAuthenticatedUserOrNull,
+  resolveUserBusinesses,
+  serializeBusiness,
   serializeCustomer,
   serializeTransaction,
 } from "@/lib/ledger-service";
 import type {
+  BusinessRecord,
   CustomerRecord,
   CustomerType,
   TransactionRecord,
@@ -18,6 +23,16 @@ import type {
 export type ActionResult<T = void> =
   | { success: true; data: T }
   | { success: false; error: string };
+
+async function setActiveBusinessCookie(businessId: string) {
+  const cookieStore = await cookies();
+  cookieStore.set(ACTIVE_BUSINESS_COOKIE, businessId, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+  });
+}
 
 async function recalculateCustomerBalanceTx(
   tx: Prisma.TransactionClient,
@@ -67,10 +82,137 @@ function parseTransactionDate(dateStr: string): Date {
   return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
 }
 
+export async function createBusinessAction(
+  name: string
+): Promise<ActionResult<BusinessRecord>> {
+  try {
+    const user = await getAuthenticatedUserOrNull();
+    if (!user) {
+      return { success: false, error: "Please sign in to create a business." };
+    }
+
+    const trimmed = name.trim();
+    if (trimmed.length < 2) {
+      return {
+        success: false,
+        error: "Business name must be at least 2 characters.",
+      };
+    }
+
+    const created = await prisma.$transaction(async (tx) => {
+      const biz = await tx.business.create({
+        data: {
+          userId: user.id,
+          name: trimmed,
+        },
+      });
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          activeBusinessId: biz.id,
+          businessName: trimmed,
+        },
+      });
+      return biz;
+    });
+
+    await setActiveBusinessCookie(created.id);
+    revalidatePath("/");
+    return { success: true, data: serializeBusiness(created) };
+  } catch (error) {
+    console.error("createBusinessAction error:", error);
+    return { success: false, error: "Failed to create business." };
+  }
+}
+
+export async function switchBusinessAction(
+  businessId: string
+): Promise<ActionResult<BusinessRecord>> {
+  try {
+    const user = await getAuthenticatedUserOrNull();
+    if (!user) {
+      return { success: false, error: "Unauthorized." };
+    }
+
+    const target = await prisma.business.findFirst({
+      where: { id: businessId, userId: user.id },
+    });
+
+    if (!target) {
+      return { success: false, error: "Business not found." };
+    }
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        activeBusinessId: target.id,
+        businessName: target.name,
+      },
+    });
+
+    await setActiveBusinessCookie(target.id);
+    revalidatePath("/");
+    return { success: true, data: serializeBusiness(target) };
+  } catch (error) {
+    console.error("switchBusinessAction error:", error);
+    return { success: false, error: "Failed to switch business." };
+  }
+}
+
+export async function updateBusinessNameAction(input: {
+  businessId: string;
+  name: string;
+}): Promise<ActionResult<BusinessRecord>> {
+  try {
+    const user = await getAuthenticatedUserOrNull();
+    if (!user) {
+      return { success: false, error: "Unauthorized." };
+    }
+
+    const trimmed = input.name.trim();
+    if (trimmed.length < 2) {
+      return {
+        success: false,
+        error: "Business name must be at least 2 characters.",
+      };
+    }
+
+    const existing = await prisma.business.findFirst({
+      where: { id: input.businessId, userId: user.id },
+    });
+
+    if (!existing) {
+      return { success: false, error: "Business not found." };
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const biz = await tx.business.update({
+        where: { id: existing.id },
+        data: { name: trimmed },
+      });
+
+      if (user.activeBusinessId === existing.id) {
+        await tx.user.update({
+          where: { id: user.id },
+          data: { businessName: trimmed },
+        });
+      }
+      return biz;
+    });
+
+    revalidatePath("/");
+    return { success: true, data: serializeBusiness(updated) };
+  } catch (error) {
+    console.error("updateBusinessNameAction error:", error);
+    return { success: false, error: "Failed to update business name." };
+  }
+}
+
 export async function createCustomerAction(input: {
   name: string;
   phone: string;
   type: CustomerType;
+  businessId?: string;
 }): Promise<ActionResult<CustomerRecord>> {
   try {
     const user = await getAuthenticatedUserOrNull();
@@ -81,15 +223,25 @@ export async function createCustomerAction(input: {
     const name = input.name.trim();
     const phone = input.phone.trim();
     if (name.length < 2) {
-      return { success: false, error: "Contact name must be at least 2 characters." };
+      return {
+        success: false,
+        error: "Contact name must be at least 2 characters.",
+      };
     }
     if (phone.replace(/[^\d]/g, "").length < 7) {
       return { success: false, error: "Please enter a valid phone number." };
     }
 
+    const { businesses, activeBusiness } = await resolveUserBusinesses(user);
+    const targetBusiness =
+      (input.businessId
+        ? businesses.find((b) => b.id === input.businessId)
+        : undefined) ?? activeBusiness;
+
     const created = await prisma.customer.create({
       data: {
         userId: user.id,
+        businessId: targetBusiness.id,
         name,
         phone,
         type: input.type === "SUPPLIER" ? "SUPPLIER" : "CUSTOMER",
@@ -316,33 +468,6 @@ export async function deleteTransactionAction(
   }
 }
 
-export async function updateBusinessNameAction(
-  businessName: string
-): Promise<ActionResult<string>> {
-  try {
-    const user = await getAuthenticatedUserOrNull();
-    if (!user) {
-      return { success: false, error: "Unauthorized." };
-    }
-
-    const trimmed = businessName.trim();
-    if (trimmed.length < 2) {
-      return { success: false, error: "Business name must be at least 2 characters." };
-    }
-
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { businessName: trimmed },
-    });
-
-    revalidatePath("/");
-    return { success: true, data: trimmed };
-  } catch (error) {
-    console.error("updateBusinessNameAction error:", error);
-    return { success: false, error: "Failed to update business name." };
-  }
-}
-
 export interface BackupCsvRow {
   customerName: string;
   phone: string;
@@ -354,17 +479,25 @@ export interface BackupCsvRow {
   note: string;
 }
 
-export async function exportAllLedgerDataAction(): Promise<
-  ActionResult<{ businessName: string; rows: BackupCsvRow[] }>
-> {
+export async function exportAllLedgerDataAction(
+  businessId?: string
+): Promise<ActionResult<{ businessName: string; rows: BackupCsvRow[] }>> {
   try {
     const user = await getAuthenticatedUserOrNull();
     if (!user) {
       return { success: false, error: "Please sign in to export your data." };
     }
 
+    const { businesses, activeBusiness } = await resolveUserBusinesses(user);
+    const targetBusiness =
+      (businessId ? businesses.find((b) => b.id === businessId) : undefined) ??
+      activeBusiness;
+
     const customers = await prisma.customer.findMany({
-      where: { userId: user.id },
+      where: {
+        userId: user.id,
+        businessId: targetBusiness.id,
+      },
       orderBy: [{ name: "asc" }],
       include: {
         transactions: {
@@ -407,7 +540,7 @@ export async function exportAllLedgerDataAction(): Promise<
     return {
       success: true,
       data: {
-        businessName: user.businessName,
+        businessName: targetBusiness.name,
         rows,
       },
     };

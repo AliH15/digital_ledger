@@ -15,20 +15,23 @@ import {
 } from "@/lib/actions/ledger";
 import { downloadCustomerStatementPdf } from "@/lib/export-pdf";
 import type {
+  BusinessRecord,
   CustomerRecord,
   TransactionRecord,
   TransactionType,
 } from "@/types/khata";
 
 interface CustomerLedgerClientProps {
-  businessName: string;
+  businesses: BusinessRecord[];
+  activeBusiness: BusinessRecord;
   userEmail: string;
   customer: CustomerRecord;
   transactions: TransactionRecord[];
 }
 
 export function CustomerLedgerClient({
-  businessName,
+  businesses,
+  activeBusiness,
   userEmail,
   customer,
   transactions,
@@ -90,7 +93,7 @@ export function CustomerLedgerClient({
     try {
       setDownloadingPdf(true);
       downloadCustomerStatementPdf({
-        businessName,
+        businessName: activeBusiness.name,
         customer,
         transactions,
       });
@@ -104,13 +107,18 @@ export function CustomerLedgerClient({
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
-      <Navbar businessName={businessName} userEmail={userEmail} />
+      <Navbar
+        businesses={businesses}
+        activeBusiness={activeBusiness}
+        businessName={activeBusiness.name}
+        userEmail={userEmail}
+      />
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
         <CustomerLedgerView
           customer={customer}
           transactions={transactions}
-          businessName={businessName}
+          businessName={activeBusiness.name}
           onAddTransaction={handleAddTransaction}
           onUpdateTransaction={handleUpdateTransaction}
           onDeleteTransaction={handleDeleteTransaction}

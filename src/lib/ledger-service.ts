@@ -1,11 +1,15 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import type {
+  BusinessRecord,
   CustomerRecord,
   DashboardSummary,
   TransactionRecord,
 } from "@/types/khata";
+
+export const ACTIVE_BUSINESS_COOKIE = "khataflow_active_business";
 
 export async function getAuthenticatedUserOrNull() {
   const supabase = await createClient();
@@ -47,8 +51,21 @@ export async function requireAuthenticatedUser() {
   return user;
 }
 
+export function serializeBusiness(b: {
+  id: string;
+  name: string;
+  createdAt: Date;
+}): BusinessRecord {
+  return {
+    id: b.id,
+    name: b.name,
+    createdAt: b.createdAt.toISOString(),
+  };
+}
+
 export function serializeCustomer(c: {
   id: string;
+  businessId: string;
   name: string;
   phone: string;
   type: "CUSTOMER" | "SUPPLIER";
@@ -58,6 +75,7 @@ export function serializeCustomer(c: {
 }): CustomerRecord {
   return {
     id: c.id,
+    businessId: c.businessId,
     name: c.name,
     phone: c.phone,
     type: c.type,
@@ -89,11 +107,57 @@ export function serializeTransaction(tx: {
   };
 }
 
+export async function resolveUserBusinesses(user: {
+  id: string;
+  email: string;
+  businessName: string;
+  activeBusinessId: string | null;
+}) {
+  let businesses = await prisma.business.findMany({
+    where: { userId: user.id },
+    orderBy: { createdAt: "asc" },
+  });
+
+  if (businesses.length === 0) {
+    const created = await prisma.$transaction(async (tx) => {
+      const biz = await tx.business.create({
+        data: {
+          userId: user.id,
+          name: user.businessName || "My Khata Business",
+        },
+      });
+      await tx.user.update({
+        where: { id: user.id },
+        data: { activeBusinessId: biz.id },
+      });
+      return biz;
+    });
+    businesses = [created];
+  }
+
+  const cookieStore = await cookies();
+  const cookieBizId = cookieStore.get(ACTIVE_BUSINESS_COOKIE)?.value;
+
+  const activeBusiness =
+    businesses.find((b) => b.id === cookieBizId) ??
+    businesses.find((b) => b.id === user.activeBusinessId) ??
+    businesses[0];
+
+  return {
+    businesses: businesses.map(serializeBusiness),
+    activeBusiness: serializeBusiness(activeBusiness),
+  };
+}
+
 export async function getDashboardData() {
   const user = await requireAuthenticatedUser();
+  const { businesses, activeBusiness } = await resolveUserBusinesses(user);
 
   const dbCustomers = await prisma.customer.findMany({
-    where: { userId: user.id },
+    where: {
+      userId: user.id,
+      businessId: activeBusiness.id,
+    },
     orderBy: [{ lastTransactionAt: "desc" }, { createdAt: "desc" }],
   });
 
@@ -118,8 +182,9 @@ export async function getDashboardData() {
     user: {
       id: user.id,
       email: user.email,
-      businessName: user.businessName,
     },
+    businesses,
+    activeBusiness,
     customers,
     summary,
   };
@@ -127,6 +192,7 @@ export async function getDashboardData() {
 
 export async function getCustomerLedgerData(customerId: string) {
   const user = await requireAuthenticatedUser();
+  const { businesses, activeBusiness } = await resolveUserBusinesses(user);
 
   const dbCustomer = await prisma.customer.findFirst({
     where: {
@@ -140,12 +206,16 @@ export async function getCustomerLedgerData(customerId: string) {
       user: {
         id: user.id,
         email: user.email,
-        businessName: user.businessName,
       },
+      businesses,
+      activeBusiness,
       customer: null,
       transactions: [] as TransactionRecord[],
     };
   }
+
+  const customerBusiness =
+    businesses.find((b) => b.id === dbCustomer.businessId) ?? activeBusiness;
 
   const dbTransactions = await prisma.transaction.findMany({
     where: { customerId: dbCustomer.id },
@@ -156,8 +226,9 @@ export async function getCustomerLedgerData(customerId: string) {
     user: {
       id: user.id,
       email: user.email,
-      businessName: user.businessName,
     },
+    businesses,
+    activeBusiness: customerBusiness,
     customer: serializeCustomer(dbCustomer),
     transactions: dbTransactions.map(serializeTransaction),
   };

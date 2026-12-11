@@ -4,11 +4,13 @@ import { DashboardSkeleton } from "@/components/khata/skeletons";
 import { getDashboardData } from "@/lib/ledger-service";
 
 async function DashboardLoader() {
-  const { user, customers, summary } = await getDashboardData();
+  const { user, businesses, activeBusiness, customers, summary } =
+    await getDashboardData();
 
   return (
     <DashboardClient
-      businessName={user.businessName}
+      businesses={businesses}
+      activeBusiness={activeBusiness}
       userEmail={user.email}
       customers={customers}
       summary={summary}

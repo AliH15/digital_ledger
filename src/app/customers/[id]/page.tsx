@@ -13,12 +13,18 @@ interface CustomerDetailPageProps {
 
 async function CustomerDetailLoader({ params }: CustomerDetailPageProps) {
   const { id } = await params;
-  const { user, customer, transactions } = await getCustomerLedgerData(id);
+  const { user, businesses, activeBusiness, customer, transactions } =
+    await getCustomerLedgerData(id);
 
   if (!customer) {
     return (
       <div className="min-h-screen flex flex-col bg-slate-50">
-        <Navbar businessName={user.businessName} userEmail={user.email} />
+        <Navbar
+          businesses={businesses}
+          activeBusiness={activeBusiness}
+          businessName={activeBusiness.name}
+          userEmail={user.email}
+        />
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
           <Card className="border-slate-200 bg-white shadow-xs">
             <CardContent className="flex flex-col items-center justify-center py-16 text-center">
@@ -47,7 +53,8 @@ async function CustomerDetailLoader({ params }: CustomerDetailPageProps) {
 
   return (
     <CustomerLedgerClient
-      businessName={user.businessName}
+      businesses={businesses}
+      activeBusiness={activeBusiness}
       userEmail={user.email}
       customer={customer}
       transactions={transactions}

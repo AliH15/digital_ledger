@@ -2,19 +2,26 @@ export type CustomerType = "CUSTOMER" | "SUPPLIER";
 
 export type TransactionType = "GAVE" | "GOT";
 
+export interface BusinessRecord {
+  id: string;
+  name: string;
+  createdAt: string;
+}
+
 export interface TransactionRecord {
   id: string;
   customerId: string;
   type: TransactionType;
-  /** Stored as string or number representing exact decimal currency value */
+  /** Stored as string representing exact decimal currency value */
   amount: string;
-  date: string; // ISO date string YYYY-MM-DD or ISO timestamp
+  date: string; // ISO date string YYYY-MM-DD
   note: string;
   createdAt: string;
 }
 
 export interface CustomerRecord {
   id: string;
+  businessId: string;
   name: string;
   phone: string;
   type: CustomerType;

@@ -13,17 +13,24 @@ import {
   exportAllLedgerDataAction,
 } from "@/lib/actions/ledger";
 import { downloadLedgerBackupCsv } from "@/lib/export-csv";
-import type { CustomerRecord, CustomerType, DashboardSummary } from "@/types/khata";
+import type {
+  BusinessRecord,
+  CustomerRecord,
+  CustomerType,
+  DashboardSummary,
+} from "@/types/khata";
 
 interface DashboardClientProps {
-  businessName: string;
+  businesses: BusinessRecord[];
+  activeBusiness: BusinessRecord;
   userEmail: string;
   customers: CustomerRecord[];
   summary: DashboardSummary;
 }
 
 export function DashboardClient({
-  businessName,
+  businesses,
+  activeBusiness,
   userEmail,
   customers,
   summary,
@@ -36,7 +43,10 @@ export function DashboardClient({
     phone: string;
     type: CustomerType;
   }) => {
-    const res = await createCustomerAction(input);
+    const res = await createCustomerAction({
+      ...input,
+      businessId: activeBusiness.id,
+    });
     if (!res.success) {
       throw new Error(res.error);
     }
@@ -46,13 +56,13 @@ export function DashboardClient({
   const handleExportCsv = async () => {
     try {
       setExportingCsv(true);
-      const res = await exportAllLedgerDataAction();
+      const res = await exportAllLedgerDataAction(activeBusiness.id);
       if (!res.success) {
         toast.error(res.error);
         return;
       }
       if (res.data.rows.length === 0) {
-        toast.info("No contacts or transactions to export yet.");
+        toast.info("No contacts or transactions to export for this business yet.");
         return;
       }
       downloadLedgerBackupCsv(res.data);
@@ -66,7 +76,12 @@ export function DashboardClient({
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
-      <Navbar businessName={businessName} userEmail={userEmail} />
+      <Navbar
+        businesses={businesses}
+        activeBusiness={activeBusiness}
+        businessName={activeBusiness.name}
+        userEmail={userEmail}
+      />
 
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-6 sm:px-6 sm:py-8">
         <SummaryCards summary={summary} />
