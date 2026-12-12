@@ -2,8 +2,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export function DashboardSkeleton() {
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
-      <div className="h-16 border-b border-slate-200 bg-white px-4 sm:px-6 flex items-center justify-between">
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
+      <div className="h-16 border-b border-slate-200 bg-white px-4 sm:px-6 flex items-center justify-between dark:border-slate-800 dark:bg-slate-950">
         <div className="flex items-center gap-2.5">
           <Skeleton className="size-9 rounded-xl" />
           <div className="space-y-1.5">
@@ -29,7 +29,7 @@ export function DashboardSkeleton() {
           <Skeleton className="h-10 w-32 rounded-xl" />
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex flex-col gap-3 md:flex-row md:justify-between">
             <Skeleton className="h-10 w-full max-w-md rounded-xl" />
             <Skeleton className="h-10 w-64 rounded-xl" />
@@ -47,8 +47,8 @@ export function DashboardSkeleton() {
 
 export function LedgerSkeleton() {
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
-      <div className="h-16 border-b border-slate-200 bg-white px-4 sm:px-6 flex items-center justify-between">
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
+      <div className="h-16 border-b border-slate-200 bg-white px-4 sm:px-6 flex items-center justify-between dark:border-slate-800 dark:bg-slate-950">
         <Skeleton className="h-9 w-36 rounded-xl" />
         <Skeleton className="h-8 w-24 rounded-xl" />
       </div>

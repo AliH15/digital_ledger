@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { BookOpenCheck, Loader2, ShieldCheck, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
+import { ThemeToggle } from "@/components/khata/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -118,27 +119,30 @@ export function AuthForm({ supabaseConfigured, initialError }: AuthFormProps) {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-b from-slate-50 via-white to-emerald-50/40 px-4 py-10">
+    <div className="relative min-h-screen flex flex-col items-center justify-center bg-gradient-to-b from-slate-50 via-white to-emerald-50/40 px-4 py-10 dark:from-slate-950 dark:via-slate-950 dark:to-emerald-950/20">
+      <div className="fixed top-4 right-4 z-50">
+        <ThemeToggle />
+      </div>
       <div className="w-full max-w-md space-y-6">
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center space-y-2">
           <div className="flex size-12 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-md shadow-emerald-600/20">
             <BookOpenCheck className="size-6" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
             KhataFlow
           </h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             Digital Khata & Business Ledger — Track Udhaar & Jama effortlessly
           </p>
         </div>
 
         {!supabaseConfigured && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 flex gap-2.5">
-            <AlertTriangle className="size-4 shrink-0 text-amber-600 mt-0.5" />
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 flex gap-2.5 dark:border-amber-900/70 dark:bg-amber-950/50 dark:text-amber-200">
+            <AlertTriangle className="size-4 shrink-0 text-amber-600 mt-0.5 dark:text-amber-400" />
             <div className="space-y-1">
               <p className="font-semibold">Supabase Auth Not Configured Yet</p>
-              <p className="text-amber-800">
+              <p className="text-amber-800 dark:text-amber-300">
                 Add <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
                 <code className="font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> to{" "}
                 <code className="font-mono">.env</code> to enable sign-in.
@@ -148,12 +152,12 @@ export function AuthForm({ supabaseConfigured, initialError }: AuthFormProps) {
         )}
 
         {initialError && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+          <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/50 dark:text-rose-200">
             Authentication could not be completed ({initialError}). Please try again.
           </div>
         )}
 
-        <Card className="border-slate-200/90 bg-white shadow-sm rounded-2xl">
+        <Card className="border-slate-200/90 bg-white shadow-sm rounded-2xl dark:border-slate-800 dark:bg-slate-900">
           <CardHeader className="pb-3">
             <CardTitle className="text-lg">Welcome to your Khata</CardTitle>
             <CardDescription>
@@ -167,7 +171,7 @@ export function AuthForm({ supabaseConfigured, initialError }: AuthFormProps) {
               variant="outline"
               disabled={googleLoading || loading}
               onClick={handleGoogleSignIn}
-              className="w-full h-10 rounded-xl border-slate-200 bg-white font-medium text-slate-800 hover:bg-slate-50"
+              className="w-full h-10 rounded-xl border-slate-200 bg-white font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-800"
             >
               {googleLoading ? (
                 <Loader2 className="size-4 animate-spin" />
@@ -208,7 +212,7 @@ export function AuthForm({ supabaseConfigured, initialError }: AuthFormProps) {
                 if (val === "signin" || val === "signup") setMode(val);
               }}
             >
-              <TabsList className="grid w-full grid-cols-2 rounded-xl bg-slate-100 p-1">
+              <TabsList className="grid w-full grid-cols-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
                 <TabsTrigger value="signin" className="rounded-lg">
                   Sign In
                 </TabsTrigger>
@@ -244,7 +248,7 @@ export function AuthForm({ supabaseConfigured, initialError }: AuthFormProps) {
                   <Button
                     type="submit"
                     disabled={loading || googleLoading}
-                    className="w-full h-10 rounded-xl bg-slate-900 text-white hover:bg-slate-800"
+                    className="w-full h-10 rounded-xl bg-slate-900 text-white hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-700"
                   >
                     {loading ? (
                       <>
@@ -313,7 +317,7 @@ export function AuthForm({ supabaseConfigured, initialError }: AuthFormProps) {
           </CardContent>
         </Card>
 
-        <p className="flex items-center justify-center gap-1.5 text-xs text-slate-500">
+        <p className="flex items-center justify-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
           <ShieldCheck className="size-3.5 text-emerald-600" />
           <span>Your business khata data is isolated per account.</span>
         </p>

@@ -106,7 +106,7 @@ export function CustomerLedgerClient({
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
       <Navbar
         businesses={businesses}
         activeBusiness={activeBusiness}
@@ -128,7 +128,7 @@ export function CustomerLedgerClient({
               variant="outline"
               disabled={downloadingPdf}
               onClick={handleDownloadPdf}
-              className="h-9 rounded-xl border-slate-200 bg-white px-3.5 text-slate-700 hover:bg-slate-100"
+              className="h-9 rounded-xl border-slate-200 bg-white px-3.5 text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               {downloadingPdf ? (
                 <Loader2 className="size-4 animate-spin" />

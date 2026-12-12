@@ -83,7 +83,7 @@ export function AddCustomerDialog({
       <DialogTrigger
         render={
           <Button
-            className={`h-10 rounded-xl bg-slate-900 px-4 text-white shadow-xs hover:bg-slate-800 ${triggerClassName ?? ""}`}
+            className={`h-10 rounded-xl bg-slate-900 px-4 text-white shadow-xs hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-700 ${triggerClassName ?? ""}`}
           />
         }
       >
@@ -93,7 +93,7 @@ export function AddCustomerDialog({
 
       <DialogContent className="sm:max-w-md rounded-2xl p-6">
         <DialogHeader>
-          <DialogTitle className="text-lg font-semibold text-slate-900">
+          <DialogTitle className="text-lg font-semibold text-slate-900 dark:text-slate-50">
             Add Customer / Supplier
           </DialogTitle>
           <DialogDescription>

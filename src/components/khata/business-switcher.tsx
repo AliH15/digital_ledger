@@ -209,10 +209,10 @@ export function BusinessSwitcher({
           aria-expanded={menuOpen}
           aria-haspopup="listbox"
           onClick={() => setMenuOpen((prev) => !prev)}
-          className="h-9 max-w-[180px] sm:max-w-[240px] justify-between gap-2 rounded-xl border-slate-200 bg-slate-50/80 px-2.5 text-slate-800 hover:bg-slate-100"
+          className="h-9 max-w-[180px] sm:max-w-[240px] justify-between gap-2 rounded-xl border-slate-200 bg-slate-50/80 px-2.5 text-slate-800 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
         >
           <span className="flex items-center gap-1.5 min-w-0">
-            <Building2 className="size-3.5 shrink-0 text-emerald-600" />
+            <Building2 className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <span className="truncate text-xs sm:text-sm font-medium">
               {activeBusiness.name}
             </span>
@@ -224,10 +224,10 @@ export function BusinessSwitcher({
           <div
             role="listbox"
             aria-label="Switch business"
-            className="absolute left-0 mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg ring-1 ring-slate-900/5 z-50"
+            className="absolute left-0 mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg ring-1 ring-slate-900/5 z-50 dark:border-slate-800 dark:bg-slate-900 dark:ring-white/10"
           >
             <div className="px-2.5 py-1.5 flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                 Businesses ({businesses.length})
               </span>
             </div>
@@ -243,8 +243,8 @@ export function BusinessSwitcher({
                     key={business.id}
                     className={`flex items-center justify-between gap-1 rounded-xl px-2 py-1.5 text-sm transition-colors ${
                       isActive
-                        ? "bg-emerald-50/90 text-emerald-900"
-                        : "text-slate-700 hover:bg-slate-100/80"
+                        ? "bg-emerald-50/90 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-100"
+                        : "text-slate-700 hover:bg-slate-100/80 dark:text-slate-200 dark:hover:bg-slate-800/80"
                     }`}
                   >
                     <button
@@ -277,7 +277,7 @@ export function BusinessSwitcher({
                           setRenameInput(business.name);
                           setMenuOpen(false);
                         }}
-                        className="text-slate-400 hover:text-slate-700"
+                        className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                         title={`Rename ${business.name}`}
                       >
                         <Pencil className="size-3" />
@@ -289,7 +289,7 @@ export function BusinessSwitcher({
                           size="icon-xs"
                           disabled={isDeleting}
                           onClick={() => handleDeleteBusiness(business)}
-                          className="text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                          className="text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60"
                           title={`Delete ${business.name}`}
                         >
                           {isDeleting ? (
@@ -305,14 +305,14 @@ export function BusinessSwitcher({
               })}
             </div>
 
-            <div className="mt-1.5 border-t border-slate-100 pt-1.5">
+            <div className="mt-1.5 border-t border-slate-100 pt-1.5 dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => {
                   setMenuOpen(false);
                   setCreateOpen(true);
                 }}
-                className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50 transition-colors"
+                className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50 transition-colors dark:text-emerald-400 dark:hover:bg-emerald-950/50"
               >
                 <Plus className="size-4" />
                 <span>Create New Business</span>
