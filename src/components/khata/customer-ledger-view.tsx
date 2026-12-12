@@ -219,7 +219,7 @@ export function CustomerLedgerView({
                   : "Account Settled"}
               </p>
               <p
-                className={`mt-0.5 text-2xl font-bold tracking-tight tabular-nums sm:text-3xl ${
+                className={`mt-0.5 font-heading text-2xl font-bold tracking-tight tabular-nums sm:text-3xl ${
                   isPositive
                     ? "text-[#10B981]"
                     : isNegative

@@ -24,7 +24,7 @@ export function SummaryCards({ summary }: SummaryCardsProps) {
             <p className="text-xs font-medium uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
               Total You Will Get
             </p>
-            <p className="text-2xl font-bold tracking-tight tabular-nums text-[#10B981] sm:text-3xl">
+            <p className="font-heading text-2xl font-bold tracking-tight tabular-nums text-[#10B981] sm:text-3xl">
               {formatCurrency(summary.totalYouWillGet)}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400">Receivable (Jama)</p>
@@ -42,7 +42,7 @@ export function SummaryCards({ summary }: SummaryCardsProps) {
             <p className="text-xs font-medium uppercase tracking-wider text-rose-700 dark:text-rose-400">
               Total You Will Give
             </p>
-            <p className="text-2xl font-bold tracking-tight tabular-nums text-[#EF4444] sm:text-3xl">
+            <p className="font-heading text-2xl font-bold tracking-tight tabular-nums text-[#EF4444] sm:text-3xl">
               {formatCurrency(summary.totalYouWillGive)}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400">Payable (Udhaar)</p>
@@ -61,7 +61,7 @@ export function SummaryCards({ summary }: SummaryCardsProps) {
               Net Balance
             </p>
             <p
-              className={`text-2xl font-bold tracking-tight tabular-nums sm:text-3xl ${
+              className={`font-heading text-2xl font-bold tracking-tight tabular-nums sm:text-3xl ${
                 summary.netBalance === 0
                   ? "text-slate-700 dark:text-slate-200"
                   : netPositive

@@ -52,7 +52,7 @@ export function Navbar({
               <BookOpenCheck className="size-5" />
             </div>
             <div className="hidden xs:flex sm:flex items-center gap-2">
-              <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50">
+              <span className="font-heading text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50">
                 KhataFlow
               </span>
               <Badge
