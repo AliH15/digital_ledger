@@ -22,7 +22,6 @@ async function CustomerDetailLoader({ params }: CustomerDetailPageProps) {
         <Navbar
           businesses={businesses}
           activeBusiness={activeBusiness}
-          businessName={activeBusiness.name}
           userEmail={user.email}
         />
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8">

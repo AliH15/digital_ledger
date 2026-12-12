@@ -110,7 +110,6 @@ export function CustomerLedgerClient({
       <Navbar
         businesses={businesses}
         activeBusiness={activeBusiness}
-        businessName={activeBusiness.name}
         userEmail={userEmail}
       />
 

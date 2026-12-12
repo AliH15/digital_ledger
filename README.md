@@ -4,12 +4,12 @@ KhataFlow is a mobile-first Digital Khata (Udhaar / Jama ledger) web application
 
 ## Features
 
-- **Multi-Business Ledgers**: Create multiple businesses/shops under a single user account and switch between them anytime from the navbar dropdown, with isolated contacts, balances, and exports per business.
 - **Dashboard Overview**: Real-time summary cards for **Total You Will Get (Jama)** in Emerald Green (`#10B981`), **Total You Will Give (Udhaar)** in Rose Red (`#EF4444`), and **Net Balance**.
 - **Customer & Supplier Directory**: Instant search by name or phone, filter tabs (`All`, `Customers`, `Suppliers`), last transaction dates, and modal to add new contacts.
 - **Atomic Ledger Accounting**: Server Actions backed by `prisma.$transaction` using PostgreSQL `DECIMAL(14, 2)` (never `Float`) so `Customer.netBalance` stays accurate whenever entries are created, updated, or deleted.
 - **WhatsApp Payment Reminders**: One-click pre-filled reminder links (`https://wa.me/<phone>?text=...`) tailored to each contact's balance.
 - **Authentication & Isolation**: Supabase Auth supporting **Google OAuth** and **Email/Password**, with Next.js `proxy.ts` route protection and strict per-user data isolation.
+- **Multi-Business Support & Navbar Switcher**: Create multiple shops/businesses under a single user account and switch between them directly from the navbar, with isolated contacts, balances, and exports per business.
 - **PDF Statements & CSV Backups**:
   - **Download Statement (PDF)** on every customer/supplier ledger page with Business Name, Contact Details, itemized Gave/Got table, and Net Balance.
   - **Export All Data (CSV)** on the dashboard for full ledger backups.

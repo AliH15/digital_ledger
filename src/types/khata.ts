@@ -12,9 +12,9 @@ export interface TransactionRecord {
   id: string;
   customerId: string;
   type: TransactionType;
-  /** Stored as string representing exact decimal currency value */
+  /** Stored as string or number representing exact decimal currency value */
   amount: string;
-  date: string; // ISO date string YYYY-MM-DD
+  date: string; // ISO date string YYYY-MM-DD or ISO timestamp
   note: string;
   createdAt: string;
 }

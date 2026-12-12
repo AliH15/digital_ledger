@@ -1,4 +1,3 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
@@ -8,48 +7,6 @@ import type {
   DashboardSummary,
   TransactionRecord,
 } from "@/types/khata";
-
-export const ACTIVE_BUSINESS_COOKIE = "khataflow_active_business";
-
-export async function getAuthenticatedUserOrNull() {
-  const supabase = await createClient();
-  if (!supabase) return null;
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user || !user.email) return null;
-
-  const defaultBusinessName =
-    typeof user.user_metadata?.business_name === "string" &&
-    user.user_metadata.business_name.trim()
-      ? user.user_metadata.business_name.trim()
-      : typeof user.user_metadata?.full_name === "string" &&
-        user.user_metadata.full_name.trim()
-      ? `${user.user_metadata.full_name.trim()}'s Khata`
-      : "My Khata Business";
-
-  const dbUser = await prisma.user.upsert({
-    where: { id: user.id },
-    update: { email: user.email },
-    create: {
-      id: user.id,
-      email: user.email,
-      businessName: defaultBusinessName,
-    },
-  });
-
-  return dbUser;
-}
-
-export async function requireAuthenticatedUser() {
-  const user = await getAuthenticatedUserOrNull();
-  if (!user) {
-    redirect("/login");
-  }
-  return user;
-}
 
 export function serializeBusiness(b: {
   id: string;
@@ -107,56 +64,97 @@ export function serializeTransaction(tx: {
   };
 }
 
-export async function resolveUserBusinesses(user: {
-  id: string;
-  email: string;
-  businessName: string;
-  activeBusinessId: string | null;
-}) {
+export async function getAuthenticatedContextOrNull() {
+  const supabase = await createClient();
+  if (!supabase) return null;
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user || !user.email) return null;
+
+  const defaultBusinessName =
+    typeof user.user_metadata?.business_name === "string" &&
+    user.user_metadata.business_name.trim()
+      ? user.user_metadata.business_name.trim()
+      : typeof user.user_metadata?.full_name === "string" &&
+        user.user_metadata.full_name.trim()
+      ? `${user.user_metadata.full_name.trim()}'s Khata`
+      : "My Khata Business";
+
+  const dbUser = await prisma.user.upsert({
+    where: { id: user.id },
+    update: { email: user.email },
+    create: {
+      id: user.id,
+      email: user.email,
+      businessName: defaultBusinessName,
+    },
+  });
+
   let businesses = await prisma.business.findMany({
-    where: { userId: user.id },
-    orderBy: { createdAt: "asc" },
+    where: { userId: dbUser.id },
+    orderBy: [{ createdAt: "asc" }],
   });
 
   if (businesses.length === 0) {
-    const created = await prisma.$transaction(async (tx) => {
-      const biz = await tx.business.create({
+    const initialBusiness = await prisma.$transaction(async (tx) => {
+      const created = await tx.business.create({
         data: {
-          userId: user.id,
-          name: user.businessName || "My Khata Business",
+          userId: dbUser.id,
+          name: dbUser.businessName || defaultBusinessName,
         },
       });
       await tx.user.update({
-        where: { id: user.id },
-        data: { activeBusinessId: biz.id },
+        where: { id: dbUser.id },
+        data: { activeBusinessId: created.id },
       });
-      return biz;
+      return created;
     });
-    businesses = [created];
+    businesses = [initialBusiness];
+    dbUser.activeBusinessId = initialBusiness.id;
   }
 
-  const cookieStore = await cookies();
-  const cookieBizId = cookieStore.get(ACTIVE_BUSINESS_COOKIE)?.value;
-
   const activeBusiness =
-    businesses.find((b) => b.id === cookieBizId) ??
-    businesses.find((b) => b.id === user.activeBusinessId) ??
-    businesses[0];
+    businesses.find((b) => b.id === dbUser.activeBusinessId) ?? businesses[0];
+
+  if (dbUser.activeBusinessId !== activeBusiness.id) {
+    await prisma.user.update({
+      where: { id: dbUser.id },
+      data: {
+        activeBusinessId: activeBusiness.id,
+        businessName: activeBusiness.name,
+      },
+    });
+  }
 
   return {
+    user: {
+      id: dbUser.id,
+      email: dbUser.email,
+      activeBusinessId: activeBusiness.id,
+    },
     businesses: businesses.map(serializeBusiness),
     activeBusiness: serializeBusiness(activeBusiness),
   };
 }
 
+export async function requireAuthenticatedContext() {
+  const ctx = await getAuthenticatedContextOrNull();
+  if (!ctx) {
+    redirect("/login");
+  }
+  return ctx;
+}
+
 export async function getDashboardData() {
-  const user = await requireAuthenticatedUser();
-  const { businesses, activeBusiness } = await resolveUserBusinesses(user);
+  const ctx = await requireAuthenticatedContext();
 
   const dbCustomers = await prisma.customer.findMany({
     where: {
-      userId: user.id,
-      businessId: activeBusiness.id,
+      userId: ctx.user.id,
+      businessId: ctx.activeBusiness.id,
     },
     orderBy: [{ lastTransactionAt: "desc" }, { createdAt: "desc" }],
   });
@@ -179,43 +177,36 @@ export async function getDashboardData() {
   };
 
   return {
-    user: {
-      id: user.id,
-      email: user.email,
-    },
-    businesses,
-    activeBusiness,
+    user: ctx.user,
+    businesses: ctx.businesses,
+    activeBusiness: ctx.activeBusiness,
     customers,
     summary,
   };
 }
 
 export async function getCustomerLedgerData(customerId: string) {
-  const user = await requireAuthenticatedUser();
-  const { businesses, activeBusiness } = await resolveUserBusinesses(user);
+  const ctx = await requireAuthenticatedContext();
 
   const dbCustomer = await prisma.customer.findFirst({
     where: {
       id: customerId,
-      userId: user.id,
+      userId: ctx.user.id,
+    },
+    include: {
+      business: true,
     },
   });
 
   if (!dbCustomer) {
     return {
-      user: {
-        id: user.id,
-        email: user.email,
-      },
-      businesses,
-      activeBusiness,
+      user: ctx.user,
+      businesses: ctx.businesses,
+      activeBusiness: ctx.activeBusiness,
       customer: null,
       transactions: [] as TransactionRecord[],
     };
   }
-
-  const customerBusiness =
-    businesses.find((b) => b.id === dbCustomer.businessId) ?? activeBusiness;
 
   const dbTransactions = await prisma.transaction.findMany({
     where: { customerId: dbCustomer.id },
@@ -223,12 +214,9 @@ export async function getCustomerLedgerData(customerId: string) {
   });
 
   return {
-    user: {
-      id: user.id,
-      email: user.email,
-    },
-    businesses,
-    activeBusiness: customerBusiness,
+    user: ctx.user,
+    businesses: ctx.businesses,
+    activeBusiness: serializeBusiness(dbCustomer.business),
     customer: serializeCustomer(dbCustomer),
     transactions: dbTransactions.map(serializeTransaction),
   };
